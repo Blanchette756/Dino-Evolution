@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+log_generasi.csv
+dino_terbaik.csv
+bobot_awal.csv
+dataset_fitur.csv
+laporan_ml.txt
+kurva_pelatihan.csv
