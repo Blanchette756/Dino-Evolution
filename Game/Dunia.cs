@@ -1,28 +1,39 @@
 namespace EvolusiDino.Game;
 
-/// <summary>
-/// Dunia game: rintangan, kecepatan, dan skor. Semua dino dalam satu generasi berbagi
-/// dunia yang sama, jadi rintangannya identik untuk semua (perbandingan fitness adil).
-/// </summary>
 public class Dunia
 {
     readonly Random acak;
-    readonly Random acakAwan;
-    float sisaJarak = 300f;   // jarak yang harus ditempuh sebelum rintangan berikutnya muncul
+    readonly Random acakLangit;
+    float sisaJarak = 300f;
 
     public readonly List<Rintangan> Rintangan = new();
     public readonly List<(float X, float Y)> Awan = new();
+    public readonly List<(float X, float Y, int Ukuran)> Bintang = new();
     public float Kecepatan = Config.KecepatanAwal;
     public double Skor;
     public double JarakTempuh;
     public long Tick;
+    public float FaktorMalam { get; private set; }
+    public float PosisiBulanX { get; private set; } = Config.LebarLayar - 140f;
+
+    public bool SedangMalam
+    {
+        get
+        {
+            if (Skor < Config.SkorSiklusSiangMalam) return false;
+            double fase = (Skor - Config.SkorSiklusSiangMalam) % (Config.SkorSiklusSiangMalam + Config.DurasiSkorMalam);
+            return fase < Config.DurasiSkorMalam;
+        }
+    }
 
     public Dunia(int seed)
     {
         acak = new Random(seed);
-        acakAwan = new Random(seed ^ 0x5eed);
+        acakLangit = new Random(seed ^ 0x5eed);
         for (int i = 0; i < 4; i++)
-            Awan.Add((acakAwan.Next(0, Config.LebarLayar), acakAwan.Next(40, 170)));
+            Awan.Add((acakLangit.Next(0, Config.LebarLayar), acakLangit.Next(40, 170)));
+        for (int i = 0; i < 18; i++)
+            Bintang.Add((acakLangit.Next(0, Config.LebarLayar), acakLangit.Next(28, 190), i % 3 == 0 ? 3 : 2));
     }
 
     public void Perbarui()
@@ -38,12 +49,37 @@ public class Dunia
         sisaJarak -= Kecepatan;
         if (sisaJarak <= 0) Munculkan();
 
+        PerbaruiLangit();
+    }
+
+    void PerbaruiLangit()
+    {
+        float targetMalam = SedangMalam ? 1f : 0f;
+        if (FaktorMalam < targetMalam)
+            FaktorMalam = Math.Min(1f, FaktorMalam + Config.KecepatanTransisiMalam);
+        else if (FaktorMalam > targetMalam)
+            FaktorMalam = Math.Max(0f, FaktorMalam - Config.KecepatanTransisiMalam);
+
         for (int i = 0; i < Awan.Count; i++)
         {
             var a = Awan[i];
             a.X -= Kecepatan * 0.15f;
-            if (a.X < -90) a = (Config.LebarLayar + acakAwan.Next(0, 200), acakAwan.Next(40, 170));
+            if (a.X < -90) a = (Config.LebarLayar + acakLangit.Next(0, 200), acakLangit.Next(40, 170));
             Awan[i] = a;
+        }
+
+        for (int i = 0; i < Bintang.Count; i++)
+        {
+            var b = Bintang[i];
+            b.X -= Kecepatan * 0.04f;
+            if (b.X < -10) b = (Config.LebarLayar + acakLangit.Next(0, 120), acakLangit.Next(28, 190), b.Ukuran);
+            Bintang[i] = b;
+        }
+
+        if (FaktorMalam > 0.01f)
+        {
+            PosisiBulanX -= Kecepatan * 0.02f;
+            if (PosisiBulanX < -40) PosisiBulanX = Config.LebarLayar + 40;
         }
     }
 
@@ -54,7 +90,6 @@ public class Dunia
 
         if (Kecepatan >= Config.KecepatanMunculBurung && p < 0.3)
         {
-            // Burung di tiga ketinggian: rendah (harus lompat), tengah (harus menunduk), tinggi (lewati saja)
             float[] ketinggian = { 12f, 34f, 56f };
             r.Jenis = JenisRintangan.Burung;
             r.Lebar = 42; r.Tinggi = 26;
@@ -77,7 +112,6 @@ public class Dunia
 
         Rintangan.Add(r);
 
-        // Celah minimum dibuat cukup lebar supaya selalu bisa dilewati pada kecepatan saat ini
         float celah = (Kecepatan * 34f + 80f) * (1f + (float)acak.NextDouble() * 0.8f);
         sisaJarak = celah + r.Lebar;
     }

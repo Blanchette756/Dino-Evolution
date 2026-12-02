@@ -3,24 +3,34 @@ using Raylib_cs;
 
 namespace EvolusiDino;
 
-/// <summary>
-/// Semua gambar dibuat dari kotak-kotak piksel (tanpa file gambar), dengan gaya monokrom
-/// ala game dino offline. Sprite dino di sini adalah desain sendiri.
-/// </summary>
 public static class Tampilan
 {
-    static readonly Color Latar = Warna(247, 247, 247);
-    static readonly Color Tinta = Warna(83, 83, 83);
-    static readonly Color Bayangan = Warna(83, 83, 83, 55);
+    static readonly Color LatarSiang = Warna(247, 247, 247);
+    static readonly Color LatarMalam = Warna(32, 33, 36);
+    static readonly Color TintaSiang = Warna(83, 83, 83);
+    static readonly Color TintaMalam = Warna(224, 224, 224);
+    static readonly Color BayanganSiang = Warna(83, 83, 83, 55);
+    static readonly Color BayanganMalam = Warna(224, 224, 224, 65);
+    static readonly Color AwanSiang = Warna(218, 218, 218);
+    static readonly Color AwanMalam = Warna(64, 66, 72);
     static readonly Color Oranye = Warna(242, 140, 60);
-    static readonly Color AwanWarna = Warna(218, 218, 218);
     static readonly Color LatarHud = Warna(236, 236, 236);
     static readonly Color TeksHud = Warna(60, 60, 60);
     static readonly Color AbuGaris = Warna(150, 150, 150);
 
     static Color Warna(int r, int g, int b, int a = 255) => new((byte)r, (byte)g, (byte)b, (byte)a);
 
-    // ---------- Sprite dino (1 karakter = 2x2 piksel). '#' = badan, 'o' = mata ----------
+    static Color CampurWarna(Color a, Color b, float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        return new Color(
+            (byte)(a.R + (b.R - a.R) * t),
+            (byte)(a.G + (b.G - a.G) * t),
+            (byte)(a.B + (b.B - a.B) * t),
+            (byte)(a.A + (b.A - a.A) * t)
+        );
+    }
+
     static readonly string[] BadanBerdiri =
     {
         "..............#######.",
@@ -44,9 +54,9 @@ public static class Tampilan
     };
     static readonly string[][] KakiBerdiri =
     {
-        new[] { ".....###....###", ".....##......##", ".....##......##", ".....##......##", ".....###.....###" }, // di udara
-        new[] { ".....###....###", ".....##......##", ".....###.....##", ".............##", ".............###" }, // lari 1
-        new[] { ".....###....###", ".....##......##", ".....##......###", ".....##", ".....###" },         // lari 2
+        new[] { ".....###....###", ".....##......##", ".....##......##", ".....##......##", ".....###.....###" },
+        new[] { ".....###....###", ".....##......##", ".....###.....##", ".............##", ".............###" },
+        new[] { ".....###....###", ".....##......##", ".....##......###", ".....##", ".....###" },
     };
     static readonly string[] BadanMenunduk =
     {
@@ -66,6 +76,21 @@ public static class Tampilan
         new[] { ".....###.........###", ".....##...........##", "..................##", "..................###" },
     };
 
+    static readonly string[] BulanSabit =
+    {
+        "....#####...",
+        "..#######...",
+        ".######.....",
+        "######......",
+        "#####.......",
+        "#####.......",
+        "#####.......",
+        "######......",
+        ".######.....",
+        "..#######...",
+        "....#####...",
+    };
+
     const int Skala = 2;
 
     static void GambarGrid(string[] baris, int x, int y, Color warna, Color warnaMata)
@@ -79,11 +104,11 @@ public static class Tampilan
             }
     }
 
-    static void GambarDino(Dino d, Color warna)
+    static void GambarDino(Dino d, Color warna, Color latar)
     {
         int x = (int)Dino.PosisiX;
         int bawah = Config.YTanahLayar - (int)d.Y;
-        var mata = warna.A < 255 ? Warna(255, 255, 255, warna.A) : Latar;
+        var mata = warna.A < 255 ? Warna(latar.R, latar.G, latar.B, warna.A) : latar;
         if (d.Menunduk)
         {
             int atas = bawah - (int)Dino.TinggiMenunduk;
@@ -99,25 +124,24 @@ public static class Tampilan
         }
     }
 
-    // ---------- Rintangan ----------
     static void Kotak(float x, float y, float w, float h, Color c) =>
         Raylib.DrawRectangle((int)x, (int)y, (int)w, (int)h, c);
 
-    static void GambarRintangan(Rintangan r)
+    static void GambarRintangan(Rintangan r, Color tinta, Color latar)
     {
         int tanah = Config.YTanahLayar;
         if (r.Jenis == JenisRintangan.Burung)
         {
             float x = r.X, atas = tanah - (r.Bawah + r.Tinggi);
-            Kotak(x, atas + 11, 6, 3, Tinta);          // paruh
-            Kotak(x + 5, atas + 8, 10, 9, Tinta);      // kepala
-            Kotak(x + 8, atas + 10, 2, 2, Latar);      // mata
-            Kotak(x + 13, atas + 11, 20, 8, Tinta);    // badan
-            Kotak(x + 32, atas + 12, 10, 4, Tinta);    // ekor
+            Kotak(x, atas + 11, 6, 3, tinta);
+            Kotak(x + 5, atas + 8, 10, 9, tinta);
+            Kotak(x + 8, atas + 10, 2, 2, latar);
+            Kotak(x + 13, atas + 11, 20, 8, tinta);
+            Kotak(x + 32, atas + 12, 10, 4, tinta);
             if ((r.Usia / 10) % 2 == 0)
-            { Kotak(x + 18, atas, 7, 11, Tinta); Kotak(x + 22, atas + 4, 7, 7, Tinta); }      // sayap naik
+            { Kotak(x + 18, atas, 7, 11, tinta); Kotak(x + 22, atas + 4, 7, 7, tinta); }
             else
-            { Kotak(x + 18, atas + 19, 7, 7, Tinta); Kotak(x + 22, atas + 17, 7, 5, Tinta); } // sayap turun
+            { Kotak(x + 18, atas + 19, 7, 7, tinta); Kotak(x + 22, atas + 17, 7, 5, tinta); }
             return;
         }
 
@@ -129,63 +153,77 @@ public static class Tampilan
             float cx = r.X + k * (unit + 2);
             if (besar)
             {
-                Kotak(cx + 9, atasK, 6, 3, Tinta);
-                Kotak(cx + 8, atasK + 3, 8, r.Tinggi - 3, Tinta);
-                Kotak(cx, atasK + 14, 4, 14, Tinta); Kotak(cx, atasK + 25, 8, 4, Tinta);
-                Kotak(cx + 20, atasK + 9, 4, 14, Tinta); Kotak(cx + 16, atasK + 20, 8, 4, Tinta);
+                Kotak(cx + 9, atasK, 6, 3, tinta);
+                Kotak(cx + 8, atasK + 3, 8, r.Tinggi - 3, tinta);
+                Kotak(cx, atasK + 14, 4, 14, tinta); Kotak(cx, atasK + 25, 8, 4, tinta);
+                Kotak(cx + 20, atasK + 9, 4, 14, tinta); Kotak(cx + 16, atasK + 20, 8, 4, tinta);
             }
             else
             {
-                Kotak(cx + 6, atasK, 4, 2, Tinta);
-                Kotak(cx + 5, atasK + 2, 6, r.Tinggi - 2, Tinta);
-                Kotak(cx, atasK + 12, 3, 9, Tinta); Kotak(cx, atasK + 19, 5, 3, Tinta);
-                Kotak(cx + 13, atasK + 8, 3, 9, Tinta); Kotak(cx + 11, atasK + 15, 5, 3, Tinta);
+                Kotak(cx + 6, atasK, 4, 2, tinta);
+                Kotak(cx + 5, atasK + 2, 6, r.Tinggi - 2, tinta);
+                Kotak(cx, atasK + 12, 3, 9, tinta); Kotak(cx, atasK + 19, 5, 3, tinta);
+                Kotak(cx + 13, atasK + 8, 3, 9, tinta); Kotak(cx + 11, atasK + 15, 5, 3, tinta);
             }
         }
     }
 
-    static void GambarLatar(Dunia dunia)
+    static void GambarLatar(Dunia dunia, Color tinta, Color awanWarna)
     {
+        if (dunia.FaktorMalam > 0.05f)
+        {
+            byte alfaMalam = (byte)(210 * dunia.FaktorMalam);
+            var warnaBintang = Warna(235, 235, 245, alfaMalam);
+            foreach (var (bx, by, ukuran) in dunia.Bintang)
+                Kotak(bx, by, ukuran, ukuran, warnaBintang);
+
+            var warnaBulan = Warna(235, 235, 240, alfaMalam);
+            GambarGrid(BulanSabit, (int)dunia.PosisiBulanX, 46, warnaBulan, warnaBulan);
+        }
+
         foreach (var (ax, ay) in dunia.Awan)
         {
-            Kotak(ax, ay + 8, 70, 10, AwanWarna);
-            Kotak(ax + 12, ay, 34, 10, AwanWarna);
-            Kotak(ax + 40, ay + 3, 18, 7, AwanWarna);
+            Kotak(ax, ay + 8, 70, 10, awanWarna);
+            Kotak(ax + 12, ay, 34, 10, awanWarna);
+            Kotak(ax + 40, ay + 3, 18, 7, awanWarna);
         }
 
         int tanah = Config.YTanahLayar;
-        Kotak(0, tanah, Config.LebarLayar, 2, Tinta);
+        Kotak(0, tanah, Config.LebarLayar, 2, tinta);
         int geser = (int)(dunia.JarakTempuh % 1000);
         for (int i = 0; i < 45; i++)
         {
             int px = ((i * 97 + 1000 - geser) % 1000 + 1000) % 1000;
             int py = tanah + 6 + (i * 7) % 12;
-            Kotak(px, py, 2 + (i % 3) * 2, 2, Tinta);
+            Kotak(px, py, 2 + (i % 3) * 2, 2, tinta);
         }
     }
 
-    // ---------- Layar penuh ----------
     public static void Gambar(Simulasi sim, int kecepatanSimulasi, bool jeda)
     {
-        Raylib.ClearBackground(Latar);
-        GambarLatar(sim.Dunia);
-        foreach (var r in sim.Dunia.Rintangan) GambarRintangan(r);
+        float tMalam = sim.Dunia.FaktorMalam;
+        var latar = CampurWarna(LatarSiang, LatarMalam, tMalam);
+        var tinta = CampurWarna(TintaSiang, TintaMalam, tMalam);
+        var bayangan = CampurWarna(BayanganSiang, BayanganMalam, tMalam);
+        var awanWarna = CampurWarna(AwanSiang, AwanMalam, tMalam);
 
-        // Dino: populasi digambar transparan, elit (terbaik generasi lalu / dino tonton) oranye
+        Raylib.ClearBackground(latar);
+        GambarLatar(sim.Dunia, tinta, awanWarna);
+        foreach (var r in sim.Dunia.Rintangan) GambarRintangan(r, tinta, latar);
+
         bool adaElit = sim.Generasi > 1 || sim.EvolusiSelesai;
         for (int i = sim.Dinos.Length - 1; i >= 0; i--)
         {
             var d = sim.Dinos[i];
             if (!d.Hidup || (i == 0 && adaElit)) continue;
-            GambarDino(d, Bayangan);
+            GambarDino(d, bayangan, latar);
         }
-        if (adaElit && sim.Dinos[0].Hidup) GambarDino(sim.Dinos[0], Oranye);
+        if (adaElit && sim.Dinos[0].Hidup) GambarDino(sim.Dinos[0], Oranye, latar);
 
-        // Teks di area game
         string gen = sim.EvolusiSelesai ? "DINO TERBAIK" : $"GEN {sim.Generasi}";
-        Raylib.DrawText(gen, 20, 16, 20, Tinta);
+        Raylib.DrawText(gen, 20, 16, 20, tinta);
         string skor = $"HI {sim.SkorTerbaikSemua:00000}   SKOR {sim.Dunia.Skor:00000}";
-        Raylib.DrawText(skor, Config.LebarLayar - 20 - Raylib.MeasureText(skor, 20), 16, 20, Tinta);
+        Raylib.DrawText(skor, Config.LebarLayar - 20 - Raylib.MeasureText(skor, 20), 16, 20, tinta);
         string tengah = jeda ? "JEDA" : $"x{kecepatanSimulasi}";
         Raylib.DrawText(tengah, (Config.LebarLayar - Raylib.MeasureText(tengah, 20)) / 2, 16, 20, AbuGaris);
 
@@ -241,7 +279,6 @@ public static class Tampilan
         Raylib.DrawRectangleLines(gx, gy, gw, gh, AbuGaris);
         Raylib.DrawText("Fitness (skor) per generasi", gx + 10, gy + 8, 16, TeksHud);
 
-        // Legenda
         Kotak(gx + 236, gy + 12, 14, 4, Oranye);
         Raylib.DrawText("terbaik", gx + 254, gy + 7, 14, TeksHud);
         Kotak(gx + 316, gy + 12, 14, 4, AbuGaris);

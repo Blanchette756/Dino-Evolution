@@ -4,12 +4,6 @@ using EvolusiDino.Game;
 
 namespace EvolusiDino;
 
-/// <summary>
-/// Mengatur alur sesuai flowchart:
-/// inisialisasi populasi -> setiap dino bermain -> hitung fitness -> kriteria berhenti?
-///   tidak: seleksi -> crossover -> mutasi + elitisme -> generasi baru
-///   ya   : tampilkan dino terbaik (mode tonton) dan grafik fitness
-/// </summary>
 public class Simulasi
 {
     public readonly ISumberFitur SumberFitur;
@@ -17,8 +11,9 @@ public class Simulasi
     public int JumlahGen => Otak.HitungJumlahBobot(UkuranOtak);
 
     readonly int seedDasar;
-    AlgoritmaGenetika ga;
+    readonly bool pakaiBobotAwal;
     readonly float[] fitur;
+    AlgoritmaGenetika ga;
 
     public double[][] Populasi = Array.Empty<double[]>();
     public Otak[] OtakDino = Array.Empty<Otak>();
@@ -37,8 +32,6 @@ public class Simulasi
 
     public int JumlahHidup => Dinos.Count(d => d.Hidup);
 
-    readonly bool pakaiBobotAwal;
-
     public Simulasi(ISumberFitur sumberFitur, int seed, bool pakaiBobotAwal = true)
     {
         SumberFitur = sumberFitur;
@@ -50,12 +43,18 @@ public class Simulasi
         MulaiUlang();
     }
 
-    /// <summary>Mode sensor: 1 lapisan tersembunyi. Mode CNN (fitur banyak): langsung ke 3 aksi.</summary>
     public static int[] UkuranOtakUntuk(ISumberFitur sumberFitur) => sumberFitur.JumlahFitur > 16
         ? new[] { sumberFitur.JumlahFitur, 3 }
         : new[] { sumberFitur.JumlahFitur, Config.JumlahNeuronTersembunyi, 3 };
 
     public void MulaiUlang()
+    {
+        SiapkanLingkungan();
+        Populasi = SiapkanPopulasiAwal();
+        MulaiGenerasi();
+    }
+
+    void SiapkanLingkungan()
     {
         ga = new AlgoritmaGenetika(seedDasar);
         Generasi = 1;
@@ -66,30 +65,28 @@ public class Simulasi
         AlasanBerhenti = "";
         PutaranTonton = 0;
         File.WriteAllText(Config.FileLog, "generasi,skor_terbaik,skor_rata_rata\n");
-        Populasi = BuatPopulasiAwal();
-        MulaiGenerasi();
     }
 
-    // ---------------- Inisialisasi populasi ----------------
-
-    double[][] BuatPopulasiAwal()
+    double[][] SiapkanPopulasiAwal()
     {
         var acak = new Random(seedDasar);
         var bobotAwal = MuatBobotAwal();
-        var pop = new double[Config.UkuranPopulasi][];
-        for (int i = 0; i < pop.Length; i++)
+        var populasi = new double[Config.UkuranPopulasi][];
+
+        for (int i = 0; i < populasi.Length; i++)
         {
-            var k = new double[JumlahGen];
-            for (int g = 0; g < k.Length; g++)
+            var kromosom = new double[JumlahGen];
+            for (int g = 0; g < kromosom.Length; g++)
             {
                 if (bobotAwal != null)
-                    k[g] = bobotAwal[g] + (i == 0 ? 0 : ga.Gaussian() * Config.NoiseBobotAwal);
+                    kromosom[g] = bobotAwal[g] + (i == 0 ? 0 : ga.Gaussian() * Config.NoiseBobotAwal);
                 else
-                    k[g] = acak.NextDouble() * 2 - 1;
+                    kromosom[g] = acak.NextDouble() * 2 - 1;
             }
-            pop[i] = k;
+            populasi[i] = kromosom;
         }
-        return pop;
+
+        return populasi;
     }
 
     double[]? MuatBobotAwal()
@@ -99,10 +96,12 @@ public class Simulasi
             SumberBobotAwal = "acak";
             return null;
         }
+
         var angka = File.ReadAllText(Config.FileBobotAwal)
             .Split(new[] { ',', ';', '\n', '\r', ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(s => double.Parse(s, CultureInfo.InvariantCulture))
             .ToArray();
+
         if (angka.Length != JumlahGen)
         {
             Console.WriteLine($"PERINGATAN: {Config.FileBobotAwal} berisi {angka.Length} angka, " +
@@ -110,11 +109,10 @@ public class Simulasi
             SumberBobotAwal = "acak (bobot_awal.csv tidak cocok)";
             return null;
         }
+
         SumberBobotAwal = "bobot_awal.csv (model ML)";
         return angka;
     }
-
-    // ---------------- Satu generasi ----------------
 
     void MulaiGenerasi()
     {
@@ -123,76 +121,101 @@ public class Simulasi
         OtakDino = Populasi.Select(k => new Otak(UkuranOtak, k)).ToArray();
     }
 
-    /// <summary>Satu langkah (tick) simulasi.</summary>
     public void Langkah()
     {
-        // Setiap dino yang masih hidup "melihat" lalu memutuskan aksinya
-        for (int i = 0; i < Dinos.Length; i++)
-        {
-            var d = Dinos[i];
-            if (!d.Hidup) continue;
-            SumberFitur.Hitung(Dunia, d, fitur);
-            d.Terapkan(OtakDino[i].Putuskan(fitur));
-            d.Perbarui();
-        }
-
+        JalankanDino();
         Dunia.Perbarui();
-
-        bool adaHidup = false;
-        foreach (var d in Dinos)
-        {
-            if (!d.Hidup) continue;
-            if (Dunia.MenabrakRintangan(d.Hitbox())) d.Hidup = false;
-            else { d.Skor = Dunia.Skor; adaHidup = true; }
-        }
+        bool adaHidup = EvaluasiTabrakan();
 
         if (EvolusiSelesai)
         {
-            // Mode tonton: dino terbaik bermain terus; kalau kalah, main lagi di dunia baru
-            if (!adaHidup) MulaiTonton();
+            if (!adaHidup)
+                MulaiModeTonton();
             return;
         }
 
-        if (!adaHidup || Dunia.Skor >= Config.SkorTarget) AkhiriGenerasi();
+        if (!adaHidup || Dunia.Skor >= Config.SkorTarget)
+            SaringDanLanjutkan();
     }
 
-    void AkhiriGenerasi()
+    void JalankanDino()
     {
-        // Hitung fitness (skor)
-        var fitness = Dinos.Select(d => d.Skor).ToArray();
-        int iTerbaik = Array.IndexOf(fitness, fitness.Max());
-        double terbaik = fitness[iTerbaik];
-        double rata = fitness.Average();
-        Riwayat.Add((terbaik, rata));
-        File.AppendAllText(Config.FileLog,
-            string.Format(CultureInfo.InvariantCulture, "{0},{1:F1},{2:F1}\n", Generasi, terbaik, rata));
-
-        if (terbaik > SkorTerbaikSemua || KromosomTerbaik == null)
+        for (int i = 0; i < Dinos.Length; i++)
         {
-            SkorTerbaikSemua = terbaik;
-            KromosomTerbaik = (double[])Populasi[iTerbaik].Clone();
-            File.WriteAllText(Config.FileDinoTerbaik,
-                string.Join(",", KromosomTerbaik.Select(b => b.ToString("R", CultureInfo.InvariantCulture))));
-        }
+            var dino = Dinos[i];
+            if (!dino.Hidup) continue;
 
-        // Kriteria berhenti terpenuhi?
-        if (terbaik >= Config.SkorTarget) AlasanBerhenti = $"skor target {Config.SkorTarget:F0} tercapai";
-        else if (Generasi >= Config.GenerasiMaks) AlasanBerhenti = $"generasi maksimum ({Config.GenerasiMaks}) tercapai";
+            SumberFitur.Hitung(Dunia, dino, fitur);
+            Aksi aksi = OtakDino[i].Putuskan(fitur);
+            dino.Terapkan(aksi);
+            dino.Perbarui();
+        }
+    }
+
+    bool EvaluasiTabrakan()
+    {
+        bool adaHidup = false;
+        foreach (var dino in Dinos)
+        {
+            if (!dino.Hidup) continue;
+
+            if (Dunia.MenabrakRintangan(dino.Hitbox()))
+                dino.Hidup = false;
+            else
+            {
+                dino.Skor = Dunia.Skor;
+                adaHidup = true;
+            }
+        }
+        return adaHidup;
+    }
+
+    void SaringDanLanjutkan()
+    {
+        var fitness = Dinos.Select(d => d.Skor).ToArray();
+        int indeksTerbaik = Array.IndexOf(fitness, fitness.Max());
+        double terbaik = fitness[indeksTerbaik];
+        double rataRata = fitness.Average();
+
+        CatatHasilGenerasi(indeksTerbaik, terbaik, rataRata);
+
+        if (terbaik >= Config.SkorTarget)
+            AlasanBerhenti = $"skor target {Config.SkorTarget:F0} tercapai";
+        else if (Generasi >= Config.GenerasiMaks)
+            AlasanBerhenti = $"generasi maksimum ({Config.GenerasiMaks}) tercapai";
 
         if (AlasanBerhenti != "")
         {
             EvolusiSelesai = true;
-            MulaiTonton();
+            MulaiModeTonton();
             return;
         }
 
-        // Tidak: seleksi -> crossover -> mutasi + elitisme -> generasi baru
         Populasi = ga.GenerasiBerikut(Populasi, fitness);
         Generasi++;
         MulaiGenerasi();
     }
 
-    void MulaiTonton()
+    void CatatHasilGenerasi(int indeksTerbaik, double terbaik, double rataRata)
+    {
+        Riwayat.Add((terbaik, rataRata));
+        File.AppendAllText(
+            Config.FileLog,
+            string.Format(CultureInfo.InvariantCulture, "{0},{1:F1},{2:F1}\n", Generasi, terbaik, rataRata)
+        );
+
+        if (terbaik > SkorTerbaikSemua || KromosomTerbaik == null)
+        {
+            SkorTerbaikSemua = terbaik;
+            KromosomTerbaik = (double[])Populasi[indeksTerbaik].Clone();
+            File.WriteAllText(
+                Config.FileDinoTerbaik,
+                string.Join(",", KromosomTerbaik.Select(b => b.ToString("R", CultureInfo.InvariantCulture)))
+            );
+        }
+    }
+
+    void MulaiModeTonton()
     {
         PutaranTonton++;
         Dunia = new Dunia(seedDasar * 7919 + PutaranTonton);

@@ -5,12 +5,12 @@ public enum JenisRintangan { KaktusKecil, KaktusBesar, Burung }
 public class Rintangan
 {
     public JenisRintangan Jenis;
-    public float X;          // sisi kiri
-    public float Bawah;      // jarak sisi bawah dari tanah (0 = menempel tanah)
+    public float X;
+    public float Bawah;
     public float Lebar;
     public float Tinggi;
-    public int Jumlah = 1;   // jumlah kaktus dalam satu kelompok
-    public int Usia;         // untuk animasi sayap burung
+    public int Jumlah = 1;
+    public int Usia;
 
     public float Kanan => X + Lebar;
 

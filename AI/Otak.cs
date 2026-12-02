@@ -2,17 +2,6 @@ using EvolusiDino.Game;
 
 namespace EvolusiDino.AI;
 
-/// <summary>
-/// Otak dino: neural network kecil. Bobotnya = kromosom yang dievolusikan oleh GA.
-///
-/// Urutan bobot di dalam kromosom (per lapisan, per neuron keluaran):
-///   [bias, w_0, w_1, ..., w_(masukan-1)]
-/// Lapisan tersembunyi memakai tanh, lapisan keluaran linear.
-/// Keluaran ada 3 neuron: Diam, Lompat, Menunduk. Aksi = neuron dengan nilai terbesar.
-///
-/// Mode sensor   : ukuran {7, 8, 3}  -> 91 bobot
-/// Mode CNN nanti: ukuran {64, 3}    -> 195 bobot (hanya lapisan terakhir CNN yang dievolusikan)
-/// </summary>
 public class Otak
 {
     public readonly int[] Ukuran;
@@ -47,7 +36,7 @@ public class Otak
             bool lapisanTerakhir = l == Ukuran.Length - 2;
             for (int j = 0; j < Ukuran[l + 1]; j++)
             {
-                double jumlah = Bobot[idx++]; // bias
+                double jumlah = Bobot[idx++];
                 for (int i = 0; i < Ukuran[l]; i++) jumlah += Bobot[idx++] * masuk[i];
                 keluar[j] = lapisanTerakhir ? jumlah : Math.Tanh(jumlah);
             }

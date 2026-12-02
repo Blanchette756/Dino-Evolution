@@ -8,12 +8,12 @@ public class Dino
     public const float LebarBerdiri = 44f, TinggiBerdiri = 46f;
     public const float LebarMenunduk = 58f, TinggiMenunduk = 26f;
 
-    public float Y;           // ketinggian kaki dari tanah
-    public float Vy;          // kecepatan vertikal (positif = naik)
+    public float Y;
+    public float Vy;
     public bool Menunduk;
     public bool Hidup = true;
-    public double Skor;       // fitness = skor yang dicapai sebelum game over
-    public int Langkah;       // penghitung untuk animasi kaki
+    public double Skor;
+    public int Langkah;
 
     bool jatuhCepat;
 
