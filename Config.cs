@@ -38,4 +38,5 @@ public static class Config
     public const string FileBobotAwal = "bobot_awal.csv";
     public const string FileDinoTerbaik = "dino_terbaik.csv";
     public const string FileLog = "log_generasi.csv";
+    public static readonly string FileLogo = Path.Combine("Asset", "LOGO.png");
 }

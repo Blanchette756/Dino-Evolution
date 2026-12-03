@@ -52,6 +52,7 @@ void JalankanDenganJendela()
 {
     Raylib.SetConfigFlags(ConfigFlags.Msaa4xHint);
     Raylib.InitWindow(Config.LebarLayar, Config.TinggiLayar, "Evolusi Dino - Genetic Algorithm");
+    AturIkonJendela();
     Raylib.SetTargetFPS(60);
 
     int[] pilihanKecepatan = { 1, 5, 20, 100 };
@@ -80,6 +81,20 @@ void JalankanDenganJendela()
     }
 
     Raylib.CloseWindow();
+}
+
+static void AturIkonJendela()
+{
+    string? pathLogo = CariFile(Config.FileLogo);
+    if (pathLogo == null) return;
+
+    var logo = Raylib.LoadImage(pathLogo);
+    if (Raylib.IsImageValid(logo))
+    {
+        Raylib.ImageFormat(ref logo, PixelFormat.UncompressedR8G8B8A8);
+        Raylib.SetWindowIcon(logo);
+        Raylib.UnloadImage(logo);
+    }
 }
 
 void LatihDariDataset()
